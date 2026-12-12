@@ -170,7 +170,8 @@ function deleteTemplate() {
     </form>
   </DialogSheet>
 
-  <DialogSheet :open="catalogOpen" title="Справочник" @close="catalogOpen = false; catalogEditor = null; exerciseToDelete = null">
+  <DialogSheet :open="catalogOpen" title="Справочник" :swipe-to-close="!catalogEditor && !exerciseToDelete"
+               @close="catalogOpen = false; catalogEditor = null; exerciseToDelete = null">
     <div class="stack">
       <template v-if="exerciseToDelete">
         <p>Убрать «{{ exerciseToDelete.name }}» из справочника? Упражнение из сохранённых тренировок или шаблонов попадёт в архив.</p>

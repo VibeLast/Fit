@@ -128,7 +128,8 @@ function remove() {
     <p v-if="loadError" class="form-message" role="status">{{ loadError }}</p>
   </section>
 
-  <DialogSheet :open="Boolean(workout)" :title="workout?.titleSnapshot ?? 'Тренировка'" @close="close">
+  <DialogSheet :open="Boolean(workout)" :title="workout?.titleSnapshot ?? 'Тренировка'"
+               :swipe-to-close="!edited && !confirming" @close="close">
     <div v-if="workout" class="stack">
       <template v-if="confirming">
         <p>Запись за {{ labelDate(workout.workoutDate) }} будет удалена из истории.</p>

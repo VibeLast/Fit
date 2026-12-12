@@ -260,7 +260,8 @@ function cancelWorkout() {
     <button class="button danger-filled wide" @click="canceling = true">Отменить тренировку</button>
   </section>
 
-  <DialogSheet :open="picker !== null" :title="picker?.replaceId ? 'Заменить упражнение' : 'Добавить упражнение'" @close="picker = null">
+  <DialogSheet :open="picker !== null" :title="picker?.replaceId ? 'Заменить упражнение' : 'Добавить упражнение'"
+               swipe-to-close @close="picker = null">
     <ExercisePicker v-if="picker" :exercises="state.exercises" :exclude="workout.exercises.map(exercise => exercise.exerciseId)"
                     @upsert="emit('change', { type: 'exercise_upsert', payload: $event })" @pick="pickExercise" />
   </DialogSheet>

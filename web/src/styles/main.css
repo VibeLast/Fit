@@ -388,6 +388,34 @@ input:not([type="checkbox"]), select {
   box-shadow: var(--shadow);
 }
 .sheet::backdrop { background: #050608ac; backdrop-filter: blur(4px); }
+.sheet-handle { width: 48px; height: 4px; margin: 0 auto 8px; border-radius: 2px; background: var(--muted); opacity: .55; }
+.sheet.closing { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  :root { --ease-out: cubic-bezier(.23, 1, .32, 1); }
+  .page-section, .rest-bar, .resume-banner { animation: enter-page 200ms var(--ease-out); }
+  @keyframes enter-page {
+    from { opacity: 0; transform: translateY(6px); }
+  }
+  .button, .icon-button { transition: transform 160ms var(--ease-out), background-color 160ms; }
+  button:not(:disabled):active { transform: scale(.97); }
+  .sheet {
+    --sheet-offset: translateY(100%);
+    opacity: 0;
+    transform: var(--sheet-offset);
+    transition: transform 500ms cubic-bezier(.32, .72, 0, 1), opacity 250ms var(--ease-out);
+  }
+  .sheet::backdrop { opacity: 0; transition: opacity 250ms var(--ease-out); }
+  .sheet[open]:not(.closing) { opacity: 1; transform: none; }
+  .sheet[open]:not(.closing)::backdrop { opacity: 1; }
+  .sheet.dragging { transition: none; }
+  @starting-style {
+    .sheet[open]:not(.closing) { opacity: 0; transform: var(--sheet-offset); }
+    .sheet[open]:not(.closing)::backdrop { opacity: 0; }
+  }
+  @media (min-width: 600px) {
+    .sheet { --sheet-offset: translateY(8px) scale(.96); transition-duration: 250ms; }
+  }
+}
 .sheet-content { padding: 12px clamp(14px, 4vw, 23px) calc(16px + var(--safe-bottom)); }
 .sheet-header {
   display: flex;
@@ -460,6 +488,7 @@ input:not([type="checkbox"]), select {
 
 @media (min-width: 600px) {
   .sheet { margin-block: auto; border-radius: 22px; }
+  .sheet-handle { display: none; }
   .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .sets-grid { grid-template-columns: 33px minmax(50px, 1fr) minmax(50px, 1fr) 48px 44px; gap: 8px; }
   .set-row .remove-set { width: 44px; }
