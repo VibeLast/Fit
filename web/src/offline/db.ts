@@ -1,5 +1,5 @@
 import { isState } from '../api/guards'
-import { applyChange } from '../domain/calc'
+import { applyChange, normalizeWorkout } from '../domain/calc'
 import type { Operation, OutboxItem, RestTimer, State, Workout } from '../domain/types'
 
 interface LocalDraft {
@@ -67,7 +67,12 @@ export async function saveLocal(db: IDBDatabase, operation: Operation | null, dr
 }
 
 export function project(snapshot: State, outbox: OutboxItem[]) {
-  return outbox.reduce((state, item) => applyChange(state, item.operation), snapshot)
+  const state = {
+    ...snapshot,
+    activeWorkout: snapshot.activeWorkout ? normalizeWorkout(snapshot.activeWorkout) : null,
+    workouts: snapshot.workouts.map(normalizeWorkout),
+  }
+  return outbox.reduce((current, item) => applyChange(current, item.operation), state)
 }
 
 export async function saveRemote(db: IDBDatabase, snapshot: State, acknowledged: OutboxItem[] = []) {

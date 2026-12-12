@@ -88,6 +88,31 @@ type State struct {
 	Today         string       `json:"today"`
 }
 
+// NormalizeWorkout converts stored sets to the shared-weight format used by the app.
+func NormalizeWorkout(workout *Workout) {
+	for i := range workout.Exercises {
+		exercise := &workout.Exercises[i]
+		sets := exercise.Sets[:0]
+		var weight float64
+		for _, set := range exercise.Sets {
+			if set.IsWarmup {
+				continue
+			}
+			if len(sets) == 0 || set.Completed {
+				weight = set.WeightKg
+			}
+			sets = append(sets, set)
+		}
+		if len(sets) == 0 && workout.Status == Active {
+			sets = append(sets, Set{Reps: 10})
+		}
+		for position := range sets {
+			sets[position].WeightKg = weight
+		}
+		exercise.Sets = sets
+	}
+}
+
 // CompletedExercises keeps the sets recorded in the history while preserving their order.
 func CompletedExercises(exercises []WorkoutExercise) []WorkoutExercise {
 	result := make([]WorkoutExercise, 0, len(exercises))

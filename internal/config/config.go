@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata"
+
+	"workout-assistant/internal/domain"
 )
 
 type Config struct {
@@ -125,9 +127,9 @@ func parse(get func(string, string) string) (Config, error) {
 		return Config{}, errors.New("заполните TELEGRAM_BOT_TOKEN")
 	}
 	zone := get("TZ", "Europe/Moscow")
-	cfg.Location, err = time.LoadLocation(zone)
-	if err != nil || zone == "" || zone == "Local" {
-		return Config{}, errors.New("TZ должен быть часовым поясом IANA")
+	cfg.Location, err = domain.LoadTimeZone(zone)
+	if err != nil {
+		return Config{}, errors.New("TZ должен быть часовым поясом IANA или смещением UTC, например UTC+3")
 	}
 	initAge, err := strconv.ParseInt(get("INIT_DATA_MAX_AGE_SECONDS", "86400"), 10, 32)
 	if err != nil || initAge <= 0 {

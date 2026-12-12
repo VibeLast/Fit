@@ -23,7 +23,7 @@ const rows = computed(() => {
   const result = []
   for (const workout of [...props.state.workouts].reverse()) {
     const item = workout.exercises.find(exercise => exercise.exerciseId === selected.value?.id)
-    if (item) result.push({ date: workout.workoutDate, ...exerciseMetrics(item.sets) })
+    if (item?.sets.length) result.push({ date: workout.workoutDate, ...exerciseMetrics(item.sets) })
   }
   return result
 })

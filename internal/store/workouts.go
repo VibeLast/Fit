@@ -205,6 +205,12 @@ func listWorkouts(ctx context.Context, tx *sql.Tx, userID int64, before *History
 		exercise := &current.Exercises[len(current.Exercises)-1]
 		exercise.Sets = append(exercise.Sets, set)
 	}
+	for i := range workouts {
+		domain.NormalizeWorkout(&workouts[i])
+	}
+	if active != nil {
+		domain.NormalizeWorkout(active)
+	}
 	return workouts, active, rows.Err()
 }
 

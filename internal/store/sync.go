@@ -130,7 +130,7 @@ func (s *Store) readState(ctx context.Context, tx *sql.Tx, userID int64, now tim
 	if err != nil {
 		return state, err
 	}
-	location, err := time.LoadLocation(state.Settings.TimeZone)
+	location, err := domain.LoadTimeZone(state.Settings.TimeZone)
 	if err != nil {
 		return state, err
 	}

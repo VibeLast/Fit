@@ -78,7 +78,7 @@ func parseMutation(op operationDTO) (store.Mutation, string) {
 			if !validDate(value.WorkoutDate) {
 				return "workoutDate"
 			}
-			return validateSets(value.Exercises, false, true)
+			return validateSets(value.Exercises, true)
 		})
 	case "body_weight_upsert":
 		payload, field = parsePayload(raw, func(value *domain.BodyWeight) string {
@@ -99,7 +99,7 @@ func parseMutation(op operationDTO) (store.Mutation, string) {
 				return "restSeconds"
 			}
 			if value.TimeZone != "" {
-				if _, err := time.LoadLocation(value.TimeZone); err != nil || len(value.TimeZone) > 100 || value.TimeZone == "Local" {
+				if _, err := domain.LoadTimeZone(value.TimeZone); err != nil {
 					return "timeZone"
 				}
 			}
@@ -195,7 +195,7 @@ func validateDraft(value *domain.Draft, active bool) string {
 	case value.StartedAt.IsZero():
 		return "startedAt"
 	}
-	return validateSets(value.Exercises, active, !active)
+	return validateSets(value.Exercises, !active)
 }
 
 func validateCompletion(value *domain.Completion) string {
@@ -218,7 +218,7 @@ func validateCompletion(value *domain.Completion) string {
 	return ""
 }
 
-func validateSets(exercises []domain.WorkoutExercise, requireWarmup, requireCompleted bool) string {
+func validateSets(exercises []domain.WorkoutExercise, requireCompleted bool) string {
 	if len(exercises) < 1 || len(exercises) > 40 {
 		return "exercises"
 	}
@@ -233,7 +233,7 @@ func validateSets(exercises []domain.WorkoutExercise, requireWarmup, requireComp
 			return "sets"
 		}
 		for index, set := range exercise.Sets {
-			if (index != 0 && set.IsWarmup) || (requireWarmup && index == 0 && !set.IsWarmup) {
+			if index != 0 && set.IsWarmup {
 				return "isWarmup"
 			}
 			if !within(set.WeightKg, 0, 2000) {

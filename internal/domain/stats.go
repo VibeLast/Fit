@@ -55,14 +55,12 @@ func Estimated1RM(weight float64, reps int) float64 {
 func ExerciseMetrics(sets []Set) Metrics {
 	var metrics Metrics
 	for _, set := range sets {
-		if !set.Completed {
+		if !set.Completed || set.IsWarmup {
 			continue
 		}
 		metrics.TonnageKg += set.WeightKg * float64(set.Reps)
-		if !set.IsWarmup {
-			metrics.MaxWorkingWeightKg = maximum(metrics.MaxWorkingWeightKg, set.WeightKg)
-			metrics.Estimated1RMKg = maximum(metrics.Estimated1RMKg, Estimated1RM(set.WeightKg, set.Reps))
-		}
+		metrics.MaxWorkingWeightKg = maximum(metrics.MaxWorkingWeightKg, set.WeightKg)
+		metrics.Estimated1RMKg = maximum(metrics.Estimated1RMKg, Estimated1RM(set.WeightKg, set.Reps))
 	}
 	return metrics
 }
@@ -107,7 +105,7 @@ func Summarize(workouts []Workout, visibleCount int, today time.Time) Summary {
 				records[exercise.ExerciseID] = updated
 			}
 			recordSet = recordSet || improved
-			if index >= visibleCount {
+			if index >= visibleCount && len(exercise.Sets) > 0 {
 				earlierSets[exercise.ExerciseID] = exercise
 			}
 		}

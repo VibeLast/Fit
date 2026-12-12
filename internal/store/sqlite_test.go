@@ -53,6 +53,7 @@ func TestSyncIsolationAndReplay(t *testing.T) {
 		{ExerciseID: lift.ID, WorkingSetsCount: 2, TargetReps: 8},
 	}}
 	completed := domain.Completion{Draft: draft(now, &template.ID, lift.ID), FinishedAt: now.Add(time.Hour)}
+	completed.Exercises[0].Sets[2].Completed = true
 	weight := domain.BodyWeight{ID: auth.UUID(), WeightKg: 75.5, MeasuredDate: completed.WorkoutDate}
 	batch := []Mutation{op("exercise_upsert", lift), op("template_upsert", template),
 		op("workout_complete", completed), op("body_weight_upsert", weight)}
@@ -65,8 +66,13 @@ func TestSyncIsolationAndReplay(t *testing.T) {
 		t.Fatalf("replay changed result: %v", err)
 	}
 	if len(first.Exercises) != 1 || len(first.Workouts) != 1 ||
-		len(first.Workouts[0].Exercises[0].Sets) != 2 || len(first.BodyWeights) != 1 || first.Summary.TonnageLast30Days != 520 {
+		len(first.Workouts[0].Exercises[0].Sets) != 2 || len(first.BodyWeights) != 1 || first.Summary.TonnageLast30Days != 720 {
 		t.Fatalf("incorrect state: %+v", first)
+	}
+	for _, set := range first.Workouts[0].Exercises[0].Sets {
+		if set.IsWarmup || set.WeightKg != 45 {
+			t.Fatalf("incorrect normalized set: %+v", set)
+		}
 	}
 	second, err := db.State(ctx, 2, now)
 	if err != nil || len(second.Exercises)+len(second.Workouts)+len(second.Templates)+len(second.BodyWeights) != 0 {
@@ -126,7 +132,7 @@ func TestCompletionUpdatesTemplateOnlyWhenRequested(t *testing.T) {
 		if update && (item.ExerciseID != second.ID || item.WorkingSetsCount != 2) {
 			t.Fatalf("template lost the planned working sets: %+v", item)
 		}
-		if state.ActiveWorkout != nil || len(state.Workouts[0].Exercises[0].Sets) != 2 {
+		if state.ActiveWorkout != nil || len(state.Workouts[0].Exercises[0].Sets) != 1 {
 			t.Fatal("completion did not drop pending sets or close active workout")
 		}
 		_, state, err = db.Sync(ctx, 1, []Mutation{op("workout_save_active", active)}, now)

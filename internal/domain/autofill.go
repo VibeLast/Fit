@@ -12,7 +12,7 @@ func PreviousSets(workouts []Workout, exerciseID string) []Set {
 			}
 			sets := make([]Set, 0, len(exercise.Sets))
 			for _, set := range exercise.Sets {
-				if set.Completed {
+				if set.Completed && !set.IsWarmup {
 					sets = append(sets, set)
 				}
 			}
@@ -25,27 +25,18 @@ func PreviousSets(workouts []Workout, exerciseID string) []Set {
 }
 
 func Autofill(item TemplateItem, previous []Set) []Set {
-	var warmup *Set
 	working := make([]Set, 0, len(previous))
 	for _, set := range previous {
-		if !set.Completed {
-			continue
-		}
-		if set.IsWarmup {
-			warmup = &set
-		} else {
+		if set.Completed && !set.IsWarmup {
 			working = append(working, set)
 		}
 	}
-	sets := make([]Set, item.WorkingSetsCount+1)
+	sets := make([]Set, item.WorkingSetsCount)
 	for index := range sets {
-		set := Set{IsWarmup: index == 0, Reps: item.TargetReps}
-		switch {
-		case index == 0 && warmup != nil:
-			set.WeightKg, set.Reps = warmup.WeightKg, warmup.Reps
-		case index > 0 && len(working) > 0:
-			prior := working[min(index-1, len(working)-1)]
-			set.WeightKg, set.Reps = prior.WeightKg, prior.Reps
+		set := Set{Reps: item.TargetReps}
+		if len(working) > 0 {
+			set.WeightKg = working[len(working)-1].WeightKg
+			set.Reps = working[min(index, len(working)-1)].Reps
 		}
 		sets[index] = set
 	}

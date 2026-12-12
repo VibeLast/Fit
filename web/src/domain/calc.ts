@@ -9,22 +9,36 @@ export const labelDate = (date: string) => new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
 }).format(utcDate(date))
 
+export function parseUTCOffset(value: string) {
+  const text = value.trim().replace('−', '-')
+  const hours = Number(text)
+  return /^[+-]?\d{1,2}$/.test(text) && hours >= -12 && hours <= 14 ? hours : null
+}
+
+function fixedUTCOffset(timeZone: string) {
+  if (timeZone === 'UTC') return 0
+  return /^UTC[+-]/.test(timeZone) ? parseUTCOffset(timeZone.slice(3)) : null
+}
+
+export function utcOffsetInput(timeZone: string) {
+  const offset = fixedUTCOffset(timeZone)
+  if (offset !== null) return offset > 0 ? '+' + offset : String(offset)
+  try {
+    const parts = new Intl.DateTimeFormat('en', { timeZone, timeZoneName: 'shortOffset' }).formatToParts(new Date())
+    return parts.find(part => part.type === 'timeZoneName')?.value.replace(/^GMT/, '') || '0'
+  } catch {
+    return ''
+  }
+}
+
 export function todayIn(timeZone: string) {
+  const offset = fixedUTCOffset(timeZone)
+  if (offset !== null) return new Date(Date.now() + offset * 3_600_000).toISOString().slice(0, 10)
   const parts = new Intl.DateTimeFormat('en', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(new Date())
   const part = (kind: string) => parts.find(({ type }) => kind === type)?.value
   return `${part('year')}-${part('month')}-${part('day')}`
-}
-
-export function isTimeZone(value: string) {
-  if (!value || value === 'Local' || /^[+-]/.test(value)) return false
-  try {
-    todayIn(value)
-    return true
-  } catch {
-    return false
-  }
 }
 
 function shiftDate(date: string, days: number) {
@@ -46,12 +60,10 @@ export function exerciseMetrics(sets: WorkoutSet[]) {
   let maxWorkingWeightKg: number | null = null
   let estimated1RMKg: number | null = null
   for (const set of sets) {
-    if (!set.completed) continue
+    if (!set.completed || set.isWarmup) continue
     tonnageKg += set.weightKg * set.reps
-    if (!set.isWarmup) {
-      maxWorkingWeightKg = Math.max(maxWorkingWeightKg ?? 0, set.weightKg)
-      estimated1RMKg = Math.max(estimated1RMKg ?? 0, estimate(set))
-    }
+    maxWorkingWeightKg = Math.max(maxWorkingWeightKg ?? 0, set.weightKg)
+    estimated1RMKg = Math.max(estimated1RMKg ?? 0, estimate(set))
   }
   return { tonnageKg, maxWorkingWeightKg, estimated1RMKg }
 }
@@ -125,31 +137,47 @@ export function summarize(workouts: Workout[], baseline: Summary, today: string)
 
 export function lastSets(state: State, exerciseId: string) {
   for (const workout of state.workouts) {
-    const sets = workout.exercises.find(exercise => exercise.exerciseId === exerciseId)?.sets.filter(set => set.completed)
+    const sets = workout.exercises.find(exercise => exercise.exerciseId === exerciseId)?.sets
+      .filter(set => set.completed && !set.isWarmup)
     if (sets?.length) return sets
   }
-  return state.summary.earlierExerciseSets.find(exercise => exercise.exerciseId === exerciseId)?.sets ?? []
+  return state.summary.earlierExerciseSets.find(exercise => exercise.exerciseId === exerciseId)?.sets
+    .filter(set => set.completed && !set.isWarmup) ?? []
+}
+
+export function normalizeWorkout(workout: Workout): Workout {
+  const exercises = workout.exercises.map(exercise => {
+    const firstWeight = exercise.sets[0]?.weightKg
+    if ((exercise.sets.length || workout.status === 'completed') &&
+        exercise.sets.every(set => !set.isWarmup && set.weightKg === firstWeight)) return exercise
+
+    const working = exercise.sets.filter(set => !set.isWarmup)
+    if (working.length === 0 && workout.status === 'active') {
+      return { ...exercise, sets: [newSet(0, 10, [], 0)] }
+    }
+    const weightKg = working.filter(set => set.completed).at(-1)?.weightKg ?? working[0]?.weightKg ?? 0
+    return { ...exercise, sets: working.map(set => ({ ...set, weightKg })) }
+  })
+  return { ...workout, exercises }
 }
 
 export function priorSet(sets: WorkoutSet[], index: number) {
-  if (index === 0) return sets.find(set => set.isWarmup && set.completed)
-  const working = sets.filter(set => !set.isWarmup && set.completed)
-  return working[Math.min(index - 1, working.length - 1)]
+  return sets.at(Math.min(index, sets.length - 1))
 }
 
-export function newSet(index: number, targetReps: number, previous: WorkoutSet[]): WorkoutSet {
-  const prior = priorSet(previous, index)
+export function newSet(index: number, targetReps: number, previous: WorkoutSet[], weightKg: number): WorkoutSet {
   return {
-    isWarmup: index === 0, weightKg: prior?.weightKg ?? 0, reps: prior?.reps ?? targetReps,
+    isWarmup: false, weightKg, reps: priorSet(previous, index)?.reps ?? targetReps,
     completed: false, completedAt: null,
   }
 }
 
 export function newWorkoutExercise(state: State, item: TemplateItem): WorkoutExercise {
   const previous = lastSets(state, item.exerciseId)
+  const weightKg = previous.at(-1)?.weightKg ?? 0
   return {
     exerciseId: item.exerciseId,
-    sets: Array.from({ length: item.workingSetsCount + 1 }, (_, index) => newSet(index, item.targetReps, previous)),
+    sets: Array.from({ length: item.workingSetsCount }, (_, index) => newSet(index, item.targetReps, previous, weightKg)),
   }
 }
 
@@ -204,10 +232,10 @@ export function applyChange(state: State, change: Change): State {
     }
     case 'workout_save_active':
       if (state.workouts.some(workout => workout.id === change.payload.id)) return state
-      return { ...state, activeWorkout: { ...change.payload, status: 'active', finishedAt: null } }
+      return { ...state, activeWorkout: normalizeWorkout({ ...change.payload, status: 'active', finishedAt: null }) }
     case 'workout_complete': {
       const { updateTemplate, ...draft } = change.payload
-      const workout: Workout = { ...draft, status: 'completed', exercises: completedExercises(draft.exercises) }
+      const workout = normalizeWorkout({ ...draft, status: 'completed', exercises: completedExercises(draft.exercises) })
       const templates = updateTemplate
         ? state.templates.map(template => template.id === draft.templateId
           ? { ...template, items: templateItems(draft.exercises, template.items) } : template)
@@ -217,7 +245,8 @@ export function applyChange(state: State, change: Change): State {
     }
     case 'workout_update_completed':
       return { ...state, workouts: state.workouts.map(workout => workout.id === change.payload.id
-        ? { ...workout, ...change.payload, exercises: completedExercises(change.payload.exercises) } : workout).sort(workoutOrder) }
+        ? normalizeWorkout({ ...workout, ...change.payload, exercises: completedExercises(change.payload.exercises) })
+        : workout).sort(workoutOrder) }
     case 'workout_delete':
       return { ...state, workouts: state.workouts.filter(workout => workout.id !== change.payload.id),
         activeWorkout: state.activeWorkout?.id === change.payload.id ? null : state.activeWorkout }

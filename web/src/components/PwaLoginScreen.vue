@@ -26,7 +26,7 @@ async function submit() {
 <template>
   <main class="entry">
     <section class="entry-card">
-      <img class="entry-icon" src="/icons/app-192.png" width="72" height="72" alt="">
+      <img class="entry-icon" src="/icons/fit-192.png" width="72" height="72" alt="">
       <h1>Тренировки</h1>
       <p>Отправьте боту команду <code>/pwa</code> и введите полученный 6-значный код.</p>
       <form class="stack" @submit.prevent="submit">

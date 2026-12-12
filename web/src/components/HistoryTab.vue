@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from 'vue'
 import { exerciseName, kg, labelDate, tonnage, workoutOrder } from '../domain/calc'
-import type { Change, HistoryPage, State, Workout, WorkoutEdit } from '../domain/types'
+import type { Change, HistoryPage, State, Workout, WorkoutEdit, WorkoutExercise } from '../domain/types'
 import DialogSheet from './DialogSheet.vue'
 
 const props = defineProps<{ state: State; loadOlder: (before: string) => Promise<HistoryPage> }>()
@@ -84,10 +84,12 @@ function addSet(index: number) {
   sets.push({ isWarmup: false, weightKg: prior?.weightKg ?? 0, reps: prior?.reps ?? 10, completed: true, completedAt: null })
 }
 
-function addWarmup(index: number) {
-  const sets = edited.value?.exercises[index]?.sets
-  if (!sets || sets.length >= 30 || sets.some(set => set.isWarmup)) return
-  sets.unshift({ isWarmup: true, weightKg: 0, reps: 10, completed: true, completedAt: null })
+function editSharedWeight(exercise: WorkoutExercise, event: Event) {
+  if (!(event.target instanceof HTMLInputElement)) return
+  const weight = event.target.valueAsNumber
+  if (Number.isFinite(weight) && weight >= 0 && weight <= 2000) {
+    for (const set of exercise.sets) set.weightKg = weight
+  }
 }
 
 function close() {
@@ -139,16 +141,18 @@ function remove() {
         <label class="field"><span>Дата тренировки</span><input v-model="edited.workoutDate" type="date" required></label>
         <div v-for="(exercise, exerciseIndex) in edited.exercises" :key="exercise.exerciseId" class="edit-card stack">
           <strong>{{ exerciseName(state.exercises, exercise.exerciseId) }}</strong>
+          <label v-if="exercise.sets.length" class="field exercise-weight">
+            <span>Вес упражнения, кг</span>
+            <input :value="exercise.sets[0].weightKg" type="number" inputmode="decimal" min="0" max="2000" step="any"
+                   required @input="editSharedWeight(exercise, $event)">
+          </label>
           <div v-for="(set, setIndex) in exercise.sets" :key="setIndex" class="history-set-edit">
-            <span class="set-index" :class="{ warmup: set.isWarmup }">{{ set.isWarmup ? 'Р' : setIndex + (exercise.sets[0].isWarmup ? 0 : 1) }}</span>
-            <label class="field"><span>Вес, кг</span><input v-model.number="set.weightKg" type="number" inputmode="decimal" min="0" max="2000" step="any" required></label>
+            <span class="set-index">{{ setIndex + 1 }}</span>
             <label class="field"><span>Повторы</span><input v-model.number="set.reps" type="number" inputmode="numeric" min="1" max="1000" required></label>
             <button type="button" class="icon-button" aria-label="Удалить подход" @click="exercise.sets.splice(setIndex, 1)">×</button>
           </div>
           <div class="card-actions">
             <button type="button" class="button small" :disabled="exercise.sets.length >= 30" @click="addSet(exerciseIndex)">+ Подход</button>
-            <button v-if="!exercise.sets.some(set => set.isWarmup)" type="button" class="button small"
-                    :disabled="exercise.sets.length >= 30" @click="addWarmup(exerciseIndex)">+ Разминка</button>
           </div>
         </div>
         <p v-if="message" class="form-message" role="status">{{ message }}</p>
@@ -160,13 +164,17 @@ function remove() {
       <template v-else>
         <p class="muted">{{ labelDate(workout.workoutDate) }} · {{ kg(tonnage(workout)) }} кг · {{ duration(workout) }}</p>
         <div v-for="exercise in workout.exercises" :key="exercise.exerciseId" class="edit-card">
-          <strong>{{ exerciseName(state.exercises, exercise.exerciseId) }}</strong>
-          <ul class="recorded-sets">
+          <div class="card-heading">
+            <strong>{{ exerciseName(state.exercises, exercise.exerciseId) }}</strong>
+            <span v-if="exercise.sets.length" class="muted small-text">{{ kg(exercise.sets[0].weightKg) }} кг</span>
+          </div>
+          <ul v-if="exercise.sets.length" class="recorded-sets">
             <li v-for="(set, index) in exercise.sets" :key="index">
-              <span>{{ set.isWarmup ? 'Разминка' : 'Подход ' + (index + (exercise.sets[0].isWarmup ? 0 : 1)) }}</span>
-              <strong>{{ kg(set.weightKg) }} кг × {{ set.reps }}</strong>
+              <span>Подход {{ index + 1 }}</span>
+              <strong>{{ set.reps }} повт.</strong>
             </li>
           </ul>
+          <p v-else class="muted small-text">0 рабочих подходов</p>
         </div>
         <div class="card-actions">
           <button class="button danger" @click="confirming = true">Удалить</button>

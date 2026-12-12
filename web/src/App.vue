@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { ApiError, WorkoutAPI } from './api/client'
 import { isUserId } from './api/guards'
-import { isTimeZone, newWorkoutExercise } from './domain/calc'
+import { newWorkoutExercise, parseUTCOffset, utcOffsetInput } from './domain/calc'
 import type { Change, Session, Template } from './domain/types'
 import { connectOffline } from './offline/sync'
 import { useWakeLock } from './offline/wakelock'
@@ -10,6 +10,7 @@ import ActiveWorkout from './components/ActiveWorkout.vue'
 import DaysTab from './components/DaysTab.vue'
 import DialogSheet from './components/DialogSheet.vue'
 import HistoryTab from './components/HistoryTab.vue'
+import KeyboardDismiss from './components/KeyboardDismiss.vue'
 import PwaLoginScreen from './components/PwaLoginScreen.vue'
 import RestTimerBar from './components/RestTimerBar.vue'
 import StatsTab from './components/StatsTab.vue'
@@ -31,13 +32,14 @@ const entryMessage = ref('')
 const settingsOpen = ref(false)
 const settingsError = ref('')
 const restSeconds = ref(90)
-const timeZone = ref('')
+const utcOffset = ref('')
 const logoutBusy = ref(false)
 const discardOpen = ref(false)
 const viewport = ref<HTMLElement | null>(null)
 let clock: number
 let initData = ''
 let booting = false
+let initialUTCOffset = ''
 
 useWakeLock(() => Boolean(state.value?.activeWorkout && tab.value === 'workout'))
 
@@ -155,6 +157,7 @@ function start(template: Template) {
 function change(value: Change, completed = false) {
   const connection = local.value
   if (!connection || !state.value) return
+  const cancelingWorkout = value.type === 'workout_delete' && state.value.activeWorkout?.id === value.payload.id
   if (completed) {
     const durationMs = state.value.settings.restSeconds * 1000
     connection.stage(value, { durationMs, endsAtMs: Date.now() + durationMs })
@@ -163,6 +166,7 @@ function change(value: Change, completed = false) {
     connection.stage(value)
   }
   if (value.type === 'workout_complete') switchTab('history')
+  if (cancelingWorkout) switchTab('workout')
 }
 
 function adjustTimer(seconds: number) {
@@ -176,19 +180,24 @@ function adjustTimer(seconds: number) {
 function openSettings() {
   if (!state.value) return
   restSeconds.value = state.value.settings.restSeconds
-  timeZone.value = state.value.settings.timeZone
+  initialUTCOffset = utcOffsetInput(state.value.settings.timeZone)
+  utcOffset.value = initialUTCOffset
   settingsError.value = ''
   settingsOpen.value = true
 }
 
 function saveSettings() {
-  const zone = timeZone.value.trim()
-  if (!Number.isInteger(restSeconds.value) || restSeconds.value < 15 || restSeconds.value > 600 || !isTimeZone(zone)) {
-    settingsError.value = 'Укажите отдых от 15 до 600 секунд и часовой пояс IANA.'
+  if (!Number.isInteger(restSeconds.value) || restSeconds.value < 15 || restSeconds.value > 600) {
+    settingsError.value = 'Укажите отдых от 15 до 600 секунд.'
     return
   }
-  const canonical = new Intl.DateTimeFormat('en', { timeZone: zone }).resolvedOptions().timeZone
-  change({ type: 'settings_update', payload: { restSeconds: restSeconds.value, timeZone: canonical } })
+  const offset = parseUTCOffset(utcOffset.value)
+  if (offset === null && utcOffset.value.trim() !== initialUTCOffset) {
+    settingsError.value = 'Укажите целое смещение UTC от −12 до +14.'
+    return
+  }
+  const timeZone = offset === null ? {} : { timeZone: 'UTC' + (offset < 0 ? offset : '+' + offset) }
+  change({ type: 'settings_update', payload: { restSeconds: restSeconds.value, ...timeZone } })
   settingsOpen.value = false
 }
 
@@ -257,7 +266,7 @@ onUnmounted(() => {
   <PwaLoginScreen v-if="phase === 'login'" :message="entryMessage" @login="open($event.userId, $event)" />
   <main v-else-if="!state || phase !== 'app'" class="entry">
     <section class="entry-card stack">
-      <img class="entry-icon" src="/icons/app-192.png" width="72" height="72" alt="">
+      <img class="entry-icon" src="/icons/fit-192.png" width="72" height="72" alt="">
       <h1>Тренировки</h1>
       <p role="status">{{ entryMessage || (local?.connection.value === 'offline' ? 'Подключитесь к сети для первой загрузки.' : 'Загружаем данные…') }}</p>
       <button v-if="entryMessage || local?.connection.value === 'offline'" class="button primary wide" @click="boot">Повторить</button>
@@ -266,7 +275,7 @@ onUnmounted(() => {
   <div v-else class="mobile-shell" :class="{ 'telegram-theme': initData }">
     <header class="app-header">
       <div class="topbar">
-        <span class="app-name"><img src="/icons/app-192.png" width="30" height="30" alt=""> Тренировки</span>
+        <span class="app-name"><img src="/icons/fit-192.png" width="30" height="30" alt=""> Тренировки</span>
         <div class="header-right">
           <span class="sync-state" :class="{ waiting: local?.connection.value === 'offline' || local?.pending.value, problem: local?.storageError.value || local?.conflict.value }"><span aria-hidden="true"></span>{{ status }}</span>
           <button type="button" class="icon-button settings-button" aria-label="Настройки" @click="openSettings">
@@ -306,7 +315,7 @@ onUnmounted(() => {
     <DialogSheet :open="settingsOpen" title="Настройки" @close="settingsOpen = false">
       <form class="stack" @submit.prevent="saveSettings">
         <label class="field"><span>Отдых между подходами, секунд</span><input v-model.number="restSeconds" type="number" inputmode="numeric" min="15" max="600" required></label>
-        <label class="field"><span>Часовой пояс</span><input v-model="timeZone" type="text" placeholder="Europe/Moscow" required></label>
+        <label class="field"><span>Смещение от UTC, часы</span><input v-model="utcOffset" type="text" placeholder="+3" autocomplete="off"></label>
         <p v-if="settingsError" class="form-message" role="status">{{ settingsError }}</p>
         <button class="button primary wide">Сохранить настройки</button>
         <p v-if="session?.csrfToken && local?.pending.value" class="muted small-text">Для отправки {{ local.pending.value }} сохранённых изменений после выхода войдите в этот же аккаунт.</p>
@@ -322,4 +331,5 @@ onUnmounted(() => {
       </div>
     </DialogSheet>
   </div>
+  <KeyboardDismiss />
 </template>

@@ -10,8 +10,8 @@ func TestTonnageAndWorkingMetrics(t *testing.T) {
 	warmup := Set{IsWarmup: true, WeightKg: 40, Reps: 10, Completed: true}
 	working := Set{WeightKg: 80, Reps: 8, Completed: true}
 	sets := []Set{warmup, working, working, working, {WeightKg: 500, Reps: 30}}
-	if got := ExerciseMetrics(sets).TonnageKg; got != 2320 {
-		t.Fatalf("tonnage: got %g, want 2320", got)
+	if got := ExerciseMetrics(sets).TonnageKg; got != 1920 {
+		t.Fatalf("tonnage: got %g, want 1920", got)
 	}
 	sets[0].WeightKg, sets[0].Reps = 100, 1
 	metrics := ExerciseMetrics(sets)
@@ -25,7 +25,7 @@ func TestTonnageAndWorkingMetrics(t *testing.T) {
 		t.Fatalf("invalid records: %+v", record)
 	}
 	metrics = ExerciseMetrics([]Set{warmup, {WeightKg: 500, Reps: 30}})
-	if metrics.MaxWorkingWeightKg != nil || metrics.Estimated1RMKg != nil || metrics.TonnageKg != 400 {
+	if metrics.MaxWorkingWeightKg != nil || metrics.Estimated1RMKg != nil || metrics.TonnageKg != 0 {
 		t.Fatalf("warm-up only metrics: %+v", metrics)
 	}
 	if Estimated1RM(55, 1) != 55 || Estimated1RM(0, 15) != 0 {
@@ -42,12 +42,15 @@ func TestAutofillUsesLatestCompletedExercise(t *testing.T) {
 	})
 	item := TemplateItem{ExerciseID: "lift", WorkingSetsCount: 3, TargetReps: 12}
 	sets := Autofill(item, PreviousSets([]Workout{newer, prior}, item.ExerciseID))
-	for index, want := range []float64{40, 75, 80, 80} {
-		if sets[index].WeightKg != want || sets[index].Completed || sets[index].IsWarmup != (index == 0) {
+	if len(sets) != 3 {
+		t.Fatalf("got %d working sets, want 3", len(sets))
+	}
+	for index, reps := range []int{8, 7, 7} {
+		if sets[index].WeightKg != 80 || sets[index].Reps != reps || sets[index].Completed || sets[index].IsWarmup {
 			t.Fatalf("invalid set %d: %+v", index, sets[index])
 		}
 	}
-	if sets[3].Reps != 7 || Autofill(item, nil)[0].Reps != 12 {
+	if Autofill(item, nil)[0].Reps != 12 {
 		t.Fatal("reps were not copied or defaulted")
 	}
 }
