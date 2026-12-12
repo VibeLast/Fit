@@ -23,7 +23,8 @@ const chart = computed(() => {
     y: scaleY(point.value),
   }))
   const ticks = min === max ? [min] : [min, max]
-  return { points, ticks: ticks.map(value => ({ value, y: scaleY(value) })) }
+  const line = points.map(point => point.x + ',' + point.y).join(' ')
+  return { points, line, ticks: ticks.map(value => ({ value, y: scaleY(value) })) }
 })
 
 const shortDate = (date: string) => date.slice(8, 10) + '.' + date.slice(5, 7)
@@ -41,7 +42,8 @@ const shortDate = (date: string) => date.slice(8, 10) + '.' + date.slice(5, 7)
         <line :x1="left" :x2="right" :y1="tick.y" :y2="tick.y" class="chart-grid dashed" />
         <text :x="left - 7" :y="tick.y + 4" text-anchor="end">{{ kg(tick.value) }}</text>
       </template>
-      <polyline :points="chart.points.map(point => point.x + ',' + point.y).join(' ')" class="chart-line" />
+      <polygon v-if="points.length > 1" class="chart-area" :points="left + ',' + bottom + ' ' + chart.line + ' ' + right + ',' + bottom" />
+      <polyline :points="chart.line" class="chart-line" />
       <circle v-for="(point, index) in chart.points" :key="index" :cx="point.x" :cy="point.y" :r="points.length > 40 ? 2 : 3.5" class="chart-point">
         <title>{{ labelDate(point.date) }} · {{ kg(point.value) }} кг</title>
       </circle>

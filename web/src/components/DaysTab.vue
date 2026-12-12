@@ -108,11 +108,18 @@ function deleteTemplate() {
 <template>
   <section class="page-section">
     <div class="page-heading">
-      <div><h1>План тренировок</h1><p>Дни вашего сплита</p></div>
+      <div><p class="eyebrow">Тренировки</p><h1>Мой сплит</h1></div>
       <button class="button" @click="catalogOpen = true">Справочник</button>
     </div>
 
     <div v-if="!state.templates.length" class="empty panel stack">
+      <svg class="empty-barbell" viewBox="0 0 300 110" fill="none" aria-hidden="true">
+        <g transform="rotate(-12 150 55)">
+          <path d="M12 55H288" stroke="currentColor" stroke-width="9" stroke-linecap="round"/>
+          <path d="M64 19V91M236 19V91" stroke="var(--accent)" stroke-width="23" stroke-linecap="round"/>
+          <path d="M40 32V78M260 32V78" stroke="currentColor" stroke-width="13" stroke-linecap="round"/>
+        </g>
+      </svg>
       <h2>Первый день сплита</h2>
       <p>Соберите день из своих упражнений и задайте число рабочих подходов.</p>
       <button class="button primary wide" @click="openEditor()">Создать день</button>
@@ -121,12 +128,13 @@ function deleteTemplate() {
     <template v-else>
       <article v-for="(template, index) in state.templates" :key="template.id" class="panel day-card">
         <div class="card-heading">
-          <h2>{{ template.name }}</h2>
+          <span class="eyebrow">День {{ String(index + 1).padStart(2, '0') }}</span>
           <div class="inline-actions">
             <button class="icon-button" :disabled="index === 0" :aria-label="'Выше: ' + template.name" @click="moveDay(index, -1)">↑</button>
             <button class="icon-button" :disabled="index === state.templates.length - 1" :aria-label="'Ниже: ' + template.name" @click="moveDay(index, 1)">↓</button>
           </div>
         </div>
+        <h2>{{ template.name }}</h2>
         <p class="day-list">{{ template.items.map(item => exerciseName(state.exercises, item.exerciseId)).join(' · ') }}</p>
         <div class="card-actions">
           <button class="button" @click="openEditor(template)">Править</button>

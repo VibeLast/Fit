@@ -67,7 +67,7 @@ function remove() {
 
 <template>
   <section class="page-section">
-    <div class="page-heading"><div><h1>Прогресс</h1><p>Сводка и личные рекорды</p></div></div>
+    <div class="page-heading"><div><p class="eyebrow">Сводка и рекорды</p><h1>Прогресс</h1></div></div>
     <dl class="stats-grid">
       <div class="panel stat"><dt>За неделю</dt><dd>{{ state.summary.workoutsThisWeek }}</dd></div>
       <div class="panel stat"><dt>За 30 дней</dt><dd>{{ state.summary.workoutsLast30Days }}</dd></div>

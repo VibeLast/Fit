@@ -185,10 +185,14 @@ function cancelWorkout() {
 
 <template>
   <section class="page-section">
-    <div class="page-heading">
-      <div>
-        <h1>{{ workout.titleSnapshot }}</h1>
-        <p>{{ completedSets }} из {{ totalSets }} подходов · {{ kg(tonnage(workout)) }} кг</p>
+    <div class="workout-heading">
+      <h1>{{ workout.titleSnapshot }}</h1>
+      <div class="card-heading">
+        <span><strong>{{ completedSets }}</strong> из {{ totalSets }} подходов</span>
+        <span><strong>{{ kg(tonnage(workout)) }}</strong> кг</span>
+      </div>
+      <div class="workout-track" aria-hidden="true">
+        <div :style="{ width: (totalSets ? completedSets / totalSets * 100 : 0) + '%' }"></div>
       </div>
     </div>
 
@@ -215,7 +219,7 @@ function cancelWorkout() {
       </div>
       <template v-if="!isCollapsed(exercise.exerciseId)">
         <label class="field exercise-weight">
-          <span>Вес упражнения, кг</span>
+          <span>Рабочий вес, кг</span>
           <input :value="exercise.sets[0].weightKg" type="text" inputmode="decimal"
                  @focus="focus($event, exercise.exerciseId, null, 'weightKg')" @input="editInput($event, exercise, null, 'weightKg')"
                  @blur="resetInput($event, exercise.sets[0].weightKg)">

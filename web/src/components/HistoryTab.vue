@@ -108,7 +108,7 @@ function remove() {
 
 <template>
   <section class="page-section">
-    <div class="page-heading"><div><h1>История</h1><p>Завершённые тренировки</p></div></div>
+    <div class="page-heading"><div><p class="eyebrow">Завершённые тренировки</p><h1>История</h1></div></div>
     <div v-if="!groups.length" class="empty panel stack">
       <h2>Пока нет записей</h2>
       <p>Завершите тренировку, чтобы увидеть её подходы и тоннаж.</p>
@@ -118,7 +118,7 @@ function remove() {
       <button v-for="item in workouts" :key="item.id" class="panel history-card" @click="selected = item.id">
         <span class="history-title">{{ item.titleSnapshot }}</span>
         <span v-if="state.summary.recordWorkoutIds.includes(item.id)" class="tag">PR</span>
-        <span class="history-meta">{{ kg(tonnage(item)) }} кг · {{ duration(item) }} · Упражнений {{ item.exercises.length }}</span>
+        <span class="history-meta"><strong>{{ kg(tonnage(item)) }} кг</strong> · {{ duration(item) }} · Упражнений {{ item.exercises.length }}</span>
         <span class="history-arrow" aria-hidden="true">→</span>
       </button>
     </section>
