@@ -111,6 +111,10 @@ configure_caddy() {
     local domain=$1 listen=$2
     install -d -m 0755 /etc/caddy/sites
     sed -e "s|__DOMAIN__|$domain|g" -e "s|__UPSTREAM__|$listen|g" "$source_dir/ops/$service.caddy" > "$scratch/site"
+    if [[ -f $site ]] && grep -Fxq "$domain {" "$site" &&
+        grep -Eq '^[[:space:]]*tls[[:space:]]+force_automate[[:space:]]*$' "$site"; then
+        sed -i '1a\	tls force_automate' "$scratch/site"
+    fi
     cp -p -- "$caddyfile" "$scratch/Caddyfile.old"
     cp -p -- "$caddyfile" "$scratch/Caddyfile.new"
     if [[ -f $site ]]; then
@@ -210,13 +214,16 @@ prepare() {
 }
 
 wait_health() {
-    local url=$1 count=$2 i status
+    local url=$1 count=$2 i result
     for ((i = 0; i < count; i++)); do
-        status=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 4 "$url" || true)
-        if [[ $status == 200 ]]; then return 0; fi
+        if result=$(curl --silent --show-error --output /dev/null --write-out 'HTTP %{http_code}' --max-time 4 "$url" 2>&1) &&
+            [[ $result == 'HTTP 200' ]]; then
+            return 0
+        fi
         sleep 2
     done
-    die "Нет ответа 200 от $url. Проверьте journalctl -u $service -u caddy."
+    die "Нет ответа 200 от $url ($result).
+Журнал можно посмотреть командой journalctl -u $service -u caddy -n 80 --no-pager -l."
 }
 
 start() {
