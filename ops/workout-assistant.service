@@ -1,0 +1,24 @@
+[Unit]
+Description=Workout Assistant
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=workout-assistant
+Group=workout-assistant
+WorkingDirectory=/opt/workout-assistant/current
+EnvironmentFile=/opt/workout-assistant/.env
+ExecStart=/opt/workout-assistant/current/workout-assistant
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=15s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/workout-assistant/data
+
+[Install]
+WantedBy=multi-user.target

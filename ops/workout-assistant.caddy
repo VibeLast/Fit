@@ -1,0 +1,5 @@
+__DOMAIN__ {
+	reverse_proxy __UPSTREAM__ {
+		header_up X-Workout-Client-IP {remote_host}
+	}
+}
